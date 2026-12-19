@@ -1,0 +1,555 @@
+import json
+import os
+
+FILE_NAME = "students.json"
+
+SUBJECTS = [
+    "Python",
+    "Mathematics",
+    "Physics",
+    "English",
+    "Computer Science"
+]
+
+students = []
+
+
+# -------------------------------
+# 1. DATABASE
+# -------------------------------
+
+def load_data():
+    global students
+
+    if os.path.exists(FILE_NAME):
+        try:
+            with open(FILE_NAME, "r") as file:
+                data = json.load(file)
+                students = data if isinstance(data, list) else []
+        except (json.JSONDecodeError, OSError):
+            students = []
+
+    # Remove duplicate records from old/corrupt data
+    unique_students = []
+    seen_rolls = set()
+
+    for student in students:
+        roll = str(student.get("roll", "")).strip().upper()
+
+        if roll and roll not in seen_rolls:
+            student["roll"] = roll
+            unique_students.append(student)
+            seen_rolls.add(roll)
+
+    students = unique_students
+    save_data()
+
+
+def save_data():
+    with open(FILE_NAME, "w") as file:
+        json.dump(students, file, indent=4)
+
+
+# -------------------------------
+# 2. INPUT VALIDATION
+# -------------------------------
+
+def get_text(message):
+    while True:
+        value = input(message).strip()
+
+        if value and any(char.isalpha() for char in value):
+            return value.title()
+
+        print("Invalid input! Please enter a valid name.")
+
+
+def get_number(message, minimum, maximum=None):
+    while True:
+        try:
+            value = int(input(message))
+
+            if value < minimum:
+                print(f"Value must be at least {minimum}.")
+            elif maximum is not None and value > maximum:
+                print(f"Value cannot exceed {maximum}.")
+            else:
+                return value
+
+        except ValueError:
+            print("Please enter a valid whole number.")
+
+
+def get_roll_number():
+    while True:
+        roll = input("Enter Roll Number: ").strip().upper()
+
+        if not roll:
+            print("Roll number cannot be empty!")
+            continue
+
+        if any(student["roll"] == roll for student in students):
+            print(f"ERROR: Roll Number {roll} already exists!")
+            print("Please enter a different roll number.")
+            continue
+
+        return roll
+
+
+# -------------------------------
+# 3. CALCULATIONS
+# -------------------------------
+
+def calculate_percentage(marks):
+    total = sum(marks.values())
+    maximum = len(SUBJECTS) * 100
+
+    return (total / maximum) * 100
+
+
+def calculate_grade(percentage, marks):
+    if any(mark < 35 for mark in marks.values()):
+        return "F"
+
+    if percentage >= 90:
+        return "A+"
+    elif percentage >= 80:
+        return "A"
+    elif percentage >= 70:
+        return "B"
+    elif percentage >= 60:
+        return "C"
+    elif percentage >= 50:
+        return "D"
+    else:
+        return "F"
+
+
+def calculate_attendance(attended, total):
+    if total == 0:
+        return 0
+
+    return (attended / total) * 100
+
+
+def calculate_result(student):
+    marks = student["marks"]
+
+    total_marks = sum(marks.values())
+    percentage = calculate_percentage(marks)
+    grade = calculate_grade(percentage, marks)
+
+    attendance = calculate_attendance(
+        student.get("attended_classes", 0),
+        student.get("total_classes", 0)
+    )
+
+    return {
+        "total_marks": total_marks,
+        "percentage": percentage,
+        "grade": grade,
+        "attendance": attendance,
+        "result": "PASS" if grade != "F" else "FAIL",
+        "attendance_status": (
+            "Eligible" if attendance >= 75 else "Short Attendance"
+        )
+    }
+
+
+# -------------------------------
+# 4. ADD STUDENT
+# -------------------------------
+
+def add_student():
+
+    print("\n========== ADD STUDENT ==========")
+
+    name = get_text("Full Name: ")
+    roll = get_roll_number()
+
+    course = get_text("Course (e.g. BTech AIML): ")
+    semester = get_number("Semester: ", 1, 12)
+    age = get_number("Age: ", 1, 100)
+
+    print("\n--- ATTENDANCE DETAILS ---")
+
+    total_classes = get_number("Total Classes: ", 1)
+    attended_classes = get_number(
+        "Classes Attended: ", 0, total_classes
+    )
+
+    print("\n--- ENTER SUBJECT MARKS ---")
+
+    marks = {}
+
+    for subject in SUBJECTS:
+        marks[subject] = get_number(
+            f"{subject} (out of 100): ", 0, 100
+        )
+
+    student = {
+        "name": name,
+        "roll": roll,
+        "course": course,
+        "semester": semester,
+        "age": age,
+        "total_classes": total_classes,
+        "attended_classes": attended_classes,
+        "marks": marks
+    }
+
+    students.append(student)
+    save_data()
+
+    print("\nStudent successfully registered!")
+
+    display_student(student)
+
+
+# -------------------------------
+# 5. DISPLAY STUDENT
+# -------------------------------
+
+def display_student(student):
+
+    result = calculate_result(student)
+
+    print("\n================================")
+    print("        STUDENT REPORT")
+    print("================================")
+
+    print("Name:", student.get("name", "Not Provided"))
+    print("Roll Number:", student.get("roll", "Not Provided"))
+    print("Course:", student.get("course", "Not Provided"))
+    print("Semester:", student.get("semester", "Not Provided"))
+    print("Age:", student.get ("age", "Not Provided"))
+
+    print("\n--- SUBJECT PERFORMANCE ---")
+
+    for subject, marks in student["marks"].items():
+        print(f"{subject}: {marks}/100")
+
+    print("\n--- ACADEMIC ANALYSIS ---")
+
+    print("Total Marks:", result["total_marks"], "/ 500")
+    print(f"Percentage: {result['percentage']:.2f}%")
+    print("Grade:", result["grade"])
+    print("Result:", result["result"])
+
+    print("\n--- ATTENDANCE ANALYSIS ---")
+
+    print("Total Classes:", student.get ("total_classes", "Not Provided"))
+    print("Attended Classes:", student.get("attended_classes", "Not Provided"))
+    print(f"Attendance: {result['attendance']:.2f}%")
+    print("Attendance Status:", result["attendance_status"])
+
+    print("================================")
+
+
+# -------------------------------
+# 6. VIEW ALL STUDENTS
+# -------------------------------
+
+def view_students():
+
+    print("\n========== ALL STUDENTS ==========")
+
+    if not students:
+        print("No student records available.")
+        return
+
+    for student in students:
+        display_student(student)
+
+
+# -------------------------------
+# 7. SEARCH STUDENT
+# -------------------------------
+
+def search_student():
+
+    print("\n========== SEARCH STUDENT ==========")
+
+    roll = input("Enter Roll Number: ").strip().upper()
+
+    for student in students:
+        if student["roll"] == roll:
+            display_student(student)
+            return
+
+    print("Student not found!")
+
+
+# -------------------------------
+# 8. UPDATE STUDENT
+# -------------------------------
+
+def update_student():
+
+    print("\n========== UPDATE STUDENT ==========")
+
+    roll = input("Enter Roll Number: ").strip().upper()
+
+    for student in students:
+
+        if student["roll"] == roll:
+
+            print("\nStudent Found!")
+            display_student(student)
+
+            print("\n1. Update Name")
+            print("2. Update Course")
+            print("3. Update Semester")
+            print("4. Update Age")
+            print("5. Update Attendance")
+            print("6. Update Marks")
+            print("7. Update Everything")
+
+            choice = input("\nSelect option: ")
+
+            if choice in ("1", "7"):
+                student["name"] = get_text("New Name: ")
+
+            if choice in ("2", "7"):
+                student["course"] = get_text("New Course: ")
+
+            if choice in ("3", "7"):
+                student["semester"] = get_number(
+                    "New Semester: ", 1, 12
+                )
+
+            if choice in ("4", "7"):
+                student["age"] = get_number("New Age: ", 1, 100)
+
+            if choice in ("5", "7"):
+                total = get_number("Total Classes: ", 1)
+                attended = get_number(
+                    "Classes Attended: ", 0, total
+                )
+                student["total_classes"] = total
+                student["attended_classes"] = attended
+
+            if choice in ("6", "7"):
+                print("\nEnter Updated Marks:")
+                for subject in SUBJECTS:
+                    student["marks"][subject] = get_number(
+                        f"{subject}: ", 0, 100
+                    )
+
+            if choice not in ("1", "2", "3", "4", "5", "6", "7"):
+                print("Invalid option!")
+                return
+
+            save_data()
+            print("\nStudent details updated!")
+            display_student(student)
+            return
+
+    print("Student not found!")
+
+
+# -------------------------------
+# 9. DELETE STUDENT
+# -------------------------------
+
+def delete_student():
+
+    print("\n========== DELETE STUDENT ==========")
+
+    roll = input("Enter Roll Number: ").strip().upper()
+
+    for student in students:
+
+        if student["roll"] == roll:
+
+            display_student(student)
+
+            confirm = input(
+                "\nAre you sure? (yes/no): "
+            ).strip().lower()
+
+            if confirm == "yes":
+                students.remove(student)
+                save_data()
+                print("Student deleted successfully!")
+            else:
+                print("Deletion cancelled.")
+
+            return
+
+    print("Student not found!")
+
+
+# -------------------------------
+# 10. CLASS TOPPER
+# -------------------------------
+
+def find_topper():
+
+    print("\n========== CLASS TOPPER ==========")
+
+    if not students:
+        print("No student records available.")
+        return
+
+    topper = max(
+        students,
+        key=lambda student: calculate_result(student)["percentage"]
+    )
+
+    print("Congratulations to the topper!")
+    display_student(topper)
+
+
+# -------------------------------
+# 11. RANKING SYSTEM
+# -------------------------------
+
+def student_ranking():
+
+    print("\n========== STUDENT RANKING ==========")
+
+    if not students:
+        print("No records available.")
+        return
+
+    ranked = sorted(
+        students,
+        key=lambda student: calculate_result(student)["percentage"],
+        reverse=True
+    )
+
+    for rank, student in enumerate(ranked, start=1):
+
+        result = calculate_result(student)
+
+        print(
+            f"{rank}. {student['name']} | "
+            f"Roll: {student['roll']} | "
+            f"Marks: {result['total_marks']}/500 | "
+            f"Percentage: {result['percentage']:.2f}% | "
+            f"Grade: {result['grade']}"
+        )
+
+
+# -------------------------------
+# 12. CLASS PERFORMANCE REPORT
+# -------------------------------
+
+def class_report():
+
+    print("\n========== CLASS REPORT ==========")
+
+    if not students:
+        print("No records available.")
+        return
+
+    percentages = [
+        calculate_result(student)["percentage"]
+        for student in students
+    ]
+
+    total = len(students)
+    average = sum(percentages) / total
+
+    passed = sum(
+        1 for student in students
+        if calculate_result(student)["result"] == "PASS"
+    )
+
+    failed = total - passed
+
+    print("Total Students:", total)
+    print(f"Class Average: {average:.2f}%")
+    print(f"Highest Percentage: {max(percentages):.2f}%")
+    print(f"Lowest Percentage: {min(percentages):.2f}%")
+    print("Passed Students:", passed)
+    print("Failed Students:", failed)
+
+    print("\n--- SUBJECT-WISE AVERAGE ---")
+
+    for subject in SUBJECTS:
+
+        subject_average = sum(
+            student["marks"][subject] for student in students
+        ) / total
+
+        print(f"{subject}: {subject_average:.2f}/100")
+
+    print("\n--- ATTENDANCE SUMMARY ---")
+
+    eligible = sum(
+        1 for student in students
+        if calculate_result(student)["attendance"] >= 75
+    )
+
+    print("Attendance Eligible:", eligible)
+    print("Below 75% Attendance:", total - eligible)
+
+
+# -------------------------------
+# 13. MAIN MENU
+# -------------------------------
+
+def main():
+
+    load_data()
+
+    while True:
+
+        print("\n")
+        print("=" * 45)
+        print("       STUDENT PERFORMANCE TRACKER")
+        print("                  VERSION 2.0")
+        print("=" * 45)
+
+        print("""
+1.  Add New Student
+2.  View All Students
+3.  Search Student
+4.  Update Student
+5.  Delete Student
+6.  Find Class Topper
+7.  Student Ranking
+8.  Class Performance Report
+9.  Exit
+""")
+
+        choice = input("Enter Your Choice (1-9): ").strip()
+
+        if choice == "1":
+            add_student()
+
+        elif choice == "2":
+            view_students()
+
+        elif choice == "3":
+            search_student()
+
+        elif choice == "4":
+            update_student()
+
+        elif choice == "5":
+            delete_student()
+
+        elif choice == "6":
+            find_topper()
+
+        elif choice == "7":
+            student_ranking()
+
+        elif choice == "8":
+            class_report()
+
+        elif choice == "9":
+            save_data()
+            print("\nThank you for using Student Tracker 2.0!")
+            break
+
+        else:
+            print("Invalid choice! Enter 1-9.")
+
+
+if __name__ == "__main__":
+    main()
+
