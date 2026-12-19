@@ -106,7 +106,7 @@ while choice == "yes":
 
 # FINAL REPORT CARD
 
-print("\n    FINAL REPORT CARD     ")
+print("\n     FINAL REPORT CARD      ")
 
 
 for i in range(len(all_rolls)):
